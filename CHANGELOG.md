@@ -6,6 +6,7 @@
 - Split conversion, parsing, and live GNS3 deployment into focused modules while keeping the `Converter` API.
 - Load built-in node mappings from package JSON data instead of inline Python.
 - Share GNS3 server connection options across CLI commands and drop the duplicate `requirements.txt`.
+- Pin GitHub Actions to Ubuntu 24.04 so CI can still install CPython 3.9.
 
 ## 0.2.2
 
