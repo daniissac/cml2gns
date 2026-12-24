@@ -9,6 +9,9 @@ python -m venv .venv
 source .venv/bin/activate
 python -m pip install -e ".[dev]"
 python -m pytest -q
+python -m ruff check cml2gns tests
+python -m ruff format --check cml2gns tests
+python -m mypy
 ```
 
 Before opening a pull request, also verify the distributions:

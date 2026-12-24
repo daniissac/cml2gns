@@ -38,6 +38,10 @@ jobs:
           python -m ruff check cml2gns tests
           python -m ruff format --check cml2gns tests
 
+      - name: Type-check
+        if: matrix.python-version == '3.14'
+        run: python -m mypy
+
       - name: Smoke-test CLI
         run: python -m cml2gns --version
 
@@ -56,3 +60,31 @@ jobs:
           python -m pip install --upgrade pip build twine
           python -m build
           python -m twine check dist/*
+          python - <<'PY'
+          import tarfile
+          import zipfile
+          from pathlib import Path
+
+          wheels = list(Path("dist").glob("*.whl"))
+          sdists = list(Path("dist").glob("*.tar.gz"))
+          assert wheels, "expected a wheel"
+          assert sdists, "expected an sdist"
+
+          required = {
+              "cml2gns/data/default_node_mappings.json",
+              "cml2gns/py.typed",
+          }
+          with zipfile.ZipFile(wheels[0]) as wheel:
+              names = set(wheel.namelist())
+          missing = required - names
+          if missing:
+              raise SystemExit(f"wheel is missing package data: {sorted(missing)}")
+
+          with tarfile.open(sdists[0], "r:gz") as sdist:
+              sdist_names = {Path(name).as_posix() for name in sdist.getnames()}
+          missing_sdist = [
+              path for path in required if not any(name.endswith(path) for name in sdist_names)
+          ]
+          if missing_sdist:
+              raise SystemExit(f"sdist is missing package data: {missing_sdist}")
+          PY

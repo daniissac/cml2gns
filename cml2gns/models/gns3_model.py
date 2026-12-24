@@ -2,13 +2,18 @@
 Models for GNS3 projects.
 """
 
+from __future__ import annotations
+
 import re
 import uuid
+from dataclasses import dataclass, field
+from typing import Any
 
 # Serial interface patterns for link_type detection
 _SERIAL_PATTERN = re.compile(r"^[Ss]erial", re.IGNORECASE)
 
 
+@dataclass
 class GNS3Project:
     """
     Model for a GNS3 project.
@@ -17,28 +22,33 @@ class GNS3Project:
     DEFAULT_VERSION = "2.2.59"
     DEFAULT_REVISION = 9
 
-    def __init__(self, name=None, project_id=None, version=None, revision=None):
-        self.name = name or "Unnamed Project"
-        self.project_id = project_id
-        self.version = version or self.DEFAULT_VERSION
-        self.revision = revision if revision is not None else self.DEFAULT_REVISION
-        self.nodes = {}  # node_id -> GNS3Node
-        self.links = {}  # link_id -> GNS3Link
-        self.drawings = []  # list of GNS3Drawing
+    name: str = "Unnamed Project"
+    project_id: str | None = None
+    version: str = DEFAULT_VERSION
+    revision: int = DEFAULT_REVISION
+    nodes: dict[str | None, GNS3Node] = field(default_factory=dict)
+    links: dict[str | None, GNS3Link] = field(default_factory=dict)
+    drawings: list[GNS3Drawing] = field(default_factory=list)
 
-    def add_node(self, node):
+    def __post_init__(self) -> None:
+        self.name = self.name or "Unnamed Project"
+        self.version = self.version or self.DEFAULT_VERSION
+        if self.revision is None:
+            self.revision = self.DEFAULT_REVISION
+
+    def add_node(self, node: GNS3Node) -> None:
         """Add a node to the project."""
         self.nodes[node.node_id] = node
 
-    def add_link(self, link):
+    def add_link(self, link: GNS3Link) -> None:
         """Add a link to the project."""
         self.links[link.link_id] = link
 
-    def add_drawing(self, drawing):
+    def add_drawing(self, drawing: GNS3Drawing) -> None:
         """Add a drawing/annotation to the project."""
         self.drawings.append(drawing)
 
-    def to_dict(self):
+    def to_dict(self) -> dict[str, Any]:
         return {
             "project_id": self.project_id,
             "name": self.name,
@@ -57,41 +67,36 @@ class GNS3Project:
             },
         }
 
-    def __repr__(self):
-        return f"GNS3Project(name={self.name}, nodes={len(self.nodes)}, links={len(self.links)})"
+    def __repr__(self) -> str:
+        return (
+            f"GNS3Project(name={self.name}, nodes={len(self.nodes)}, "
+            f"links={len(self.links)})"
+        )
 
 
+@dataclass
 class GNS3Node:
     """
     Model for a GNS3 node.
     """
 
-    def __init__(
-        self,
-        name=None,
-        node_type=None,
-        node_id=None,
-        console_type="telnet",
-        compute_type="qemu",
-        x=0,
-        y=0,
-        symbol=None,
-        properties=None,
-        template_id=None,
-    ):
-        self.name = name
-        self.node_type = node_type
-        self.node_id = node_id
-        self.console_type = console_type
-        self.compute_type = compute_type
-        self.x = x
-        self.y = y
-        self.symbol = symbol or ":/symbols/classic/computer.svg"
-        self.properties = properties or {}
-        self.template_id = template_id
+    name: str | None = None
+    node_type: str | None = None
+    node_id: str | None = None
+    console_type: str = "telnet"
+    compute_type: str = "qemu"
+    x: float = 0
+    y: float = 0
+    symbol: str | None = None
+    properties: dict[str, Any] | None = None
+    template_id: str | None = None
 
-    def to_dict(self):
-        data = {
+    def __post_init__(self) -> None:
+        self.symbol = self.symbol or ":/symbols/classic/computer.svg"
+        self.properties = self.properties or {}
+
+    def to_dict(self) -> dict[str, Any]:
+        data: dict[str, Any] = {
             "node_id": self.node_id,
             "name": self.name,
             "node_type": self.compute_type,
@@ -102,36 +107,29 @@ class GNS3Node:
             "x": self.x,
             "y": self.y,
             "z": 1,
-            "properties": dict(self.properties),
+            "properties": dict(self.properties or {}),
         }
         if self.template_id:
             data["template_id"] = self.template_id
         return data
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"GNS3Node(name={self.name}, type={self.node_type})"
 
 
+@dataclass
 class GNS3Link:
     """
     Model for a GNS3 link.
     """
 
-    def __init__(
-        self,
-        link_id=None,
-        node1_id=None,
-        node2_id=None,
-        interface1=None,
-        interface2=None,
-    ):
-        self.link_id = link_id
-        self.node1_id = node1_id
-        self.interface1 = interface1
-        self.node2_id = node2_id
-        self.interface2 = interface2
+    link_id: str | None = None
+    node1_id: str | None = None
+    node2_id: str | None = None
+    interface1: Any = None
+    interface2: Any = None
 
-    def to_dict(self):
+    def to_dict(self) -> dict[str, Any]:
         adapter1, port1 = self._parse_interface(self.interface1)
         adapter2, port2 = self._parse_interface(self.interface2)
         return {
@@ -152,7 +150,7 @@ class GNS3Link:
             "suspend": False,
         }
 
-    def _detect_link_type(self):
+    def _detect_link_type(self) -> str:
         """Return 'serial' if either interface looks like a serial port."""
         for iface in (self.interface1, self.interface2):
             if iface and _SERIAL_PATTERN.match(str(iface)):
@@ -160,7 +158,7 @@ class GNS3Link:
         return "ethernet"
 
     @staticmethod
-    def _parse_interface(interface):
+    def _parse_interface(interface: Any) -> tuple[int, int]:
         """
         Parse an interface name into adapter and port numbers.
 
@@ -186,27 +184,32 @@ class GNS3Link:
 
         return 0, 0
 
-    def __repr__(self):
-        return f"GNS3Link(id={self.link_id}, {self.node1_id}:{self.interface1} <-> {self.node2_id}:{self.interface2})"
+    def __repr__(self) -> str:
+        return (
+            f"GNS3Link(id={self.link_id}, {self.node1_id}:{self.interface1} <-> "
+            f"{self.node2_id}:{self.interface2})"
+        )
 
 
+@dataclass
 class GNS3Drawing:
     """
     Model for a GNS3 drawing (annotation/label/shape on the canvas).
     """
 
-    def __init__(
-        self, drawing_id=None, svg=None, x=0, y=0, z=0, rotation=0, locked=False
-    ):
-        self.drawing_id = drawing_id or str(uuid.uuid4())
-        self.svg = svg or ""
-        self.x = x
-        self.y = y
-        self.z = z
-        self.rotation = rotation
-        self.locked = locked
+    drawing_id: str | None = None
+    svg: str | None = None
+    x: float = 0
+    y: float = 0
+    z: float = 0
+    rotation: float = 0
+    locked: bool = False
 
-    def to_dict(self):
+    def __post_init__(self) -> None:
+        self.drawing_id = self.drawing_id or str(uuid.uuid4())
+        self.svg = self.svg or ""
+
+    def to_dict(self) -> dict[str, Any]:
         return {
             "drawing_id": self.drawing_id,
             "svg": self.svg,
@@ -218,7 +221,13 @@ class GNS3Drawing:
         }
 
     @staticmethod
-    def from_text(text, x=0, y=0, font_size=14, color="#000000"):
+    def from_text(
+        text: str,
+        x: float = 0,
+        y: float = 0,
+        font_size: int = 14,
+        color: str = "#000000",
+    ) -> GNS3Drawing:
         """Create a drawing from plain text (renders as an SVG text element)."""
         escaped = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         height = font_size + 10
@@ -230,5 +239,5 @@ class GNS3Drawing:
         )
         return GNS3Drawing(svg=svg, x=x, y=y)
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"GNS3Drawing(id={self.drawing_id}, x={self.x}, y={self.y})"

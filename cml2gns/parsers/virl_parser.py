@@ -4,9 +4,12 @@ Parser for VIRL (XML) topology files.
 Uses defusedxml for safe XML parsing (DTD/XXE protection).
 """
 
+from __future__ import annotations
+
 import logging
 import re
 from pathlib import Path
+from typing import Any
 
 from defusedxml import ElementTree as ET
 
@@ -20,7 +23,7 @@ class VIRLParser:
     Parser for Virtual Internet Routing Lab (VIRL) XML topology files.
     """
 
-    def parse(self, file_path):
+    def parse(self, file_path: str | Path) -> VIRLTopology:
         """
         Parse a VIRL XML file into a topology model.
 
@@ -46,9 +49,9 @@ class VIRLParser:
             else:
                 nsmap = None
 
-            def _find(parent, *local_names):
+            def _find(parent: Any, *local_names: str) -> list[Any]:
                 """Find all child elements matching any of the given local names."""
-                results = []
+                results: list[Any] = []
                 for name in local_names:
                     if nsmap:
                         results.extend(parent.findall(f"./virl:{name}", nsmap))
@@ -56,7 +59,7 @@ class VIRLParser:
                         results.extend(parent.findall(f"./{name}"))
                 return results
 
-            def _find_one(parent, *local_names):
+            def _find_one(parent: Any, *local_names: str) -> Any:
                 """Find the first child element matching any of the given local names."""
                 for name in local_names:
                     if nsmap:
@@ -84,7 +87,7 @@ class VIRLParser:
                 node_type = node_elem.get("subtype") or node_elem.get("type")
                 label = node_elem.get("name") or node_elem.get("label") or node_id
 
-                x, y = 0, 0
+                x, y = 0.0, 0.0
                 pos_elem = _find_one(node_elem, "position")
                 if pos_elem is not None:
                     x = float(pos_elem.get("x", 0))
@@ -122,7 +125,7 @@ class VIRLParser:
             for link_elem in _find(root, "link", "connection"):
                 link_id = link_elem.get("id")
 
-                endpoints = []
+                endpoints: list[tuple[Any, Any]] = []
                 for endpoint_elem in _find(link_elem, "endpoint", "interface"):
                     node_id = endpoint_elem.get("node") or endpoint_elem.get("device")
                     intf_id = endpoint_elem.get("interface") or endpoint_elem.get(

@@ -2,33 +2,43 @@
 Models for CML topologies.
 """
 
+from __future__ import annotations
 
+from dataclasses import dataclass, field
+from typing import Any
+
+
+@dataclass
 class CMLTopology:
     """
     Model for a CML topology.
     """
 
-    def __init__(self, name=None, description=None, notes=None):
-        self.name = name or "Unnamed Topology"
-        self.description = description or ""
-        self.notes = notes or ""
-        self.nodes = {}  # id -> CMLNode
-        self.links = {}  # id -> CMLLink
-        self.annotations = []  # list of annotation dicts or strings
+    name: str = "Unnamed Topology"
+    description: str = ""
+    notes: str = ""
+    nodes: dict[str, CMLNode] = field(default_factory=dict)
+    links: dict[str, CMLLink] = field(default_factory=dict)
+    annotations: list[Any] = field(default_factory=list)
 
-    def add_node(self, node):
+    def __post_init__(self) -> None:
+        self.name = self.name or "Unnamed Topology"
+        self.description = self.description or ""
+        self.notes = self.notes or ""
+
+    def add_node(self, node: CMLNode) -> None:
         """Add a node to the topology."""
         if node.id in self.nodes:
             raise ValueError(f"Duplicate node ID: {node.id}")
         self.nodes[node.id] = node
 
-    def add_link(self, link):
+    def add_link(self, link: CMLLink) -> None:
         """Add a link to the topology."""
         if link.id in self.links:
             raise ValueError(f"Duplicate link ID: {link.id}")
         self.links[link.id] = link
 
-    def to_dict(self):
+    def to_dict(self) -> dict[str, Any]:
         """Serialize the topology back to CML YAML-compatible dict."""
         links = []
         for link in self.links.values():
@@ -62,23 +72,39 @@ class CMLTopology:
             }
         }
 
-    def __repr__(self):
-        return f"CMLTopology(name={self.name}, nodes={len(self.nodes)}, links={len(self.links)})"
+    def __repr__(self) -> str:
+        return (
+            f"CMLTopology(name={self.name}, nodes={len(self.nodes)}, "
+            f"links={len(self.links)})"
+        )
 
 
+@dataclass
 class CMLInterface:
     """
     Model for a CML node interface.
     """
 
-    def __init__(self, id, label=None, slot=None, iface_type=None):
+    id: Any
+    label: str | None = None
+    slot: Any | None = None
+    type: str | None = None
+
+    def __init__(
+        self,
+        id: Any,
+        label: str | None = None,
+        slot: Any | None = None,
+        iface_type: str | None = None,
+        type: str | None = None,
+    ) -> None:
         self.id = id
         self.label = label
         self.slot = slot
-        self.type = iface_type
+        self.type = type if type is not None else iface_type
 
-    def to_dict(self):
-        d = {"id": self.id}
+    def to_dict(self) -> dict[str, Any]:
+        d: dict[str, Any] = {"id": self.id}
         if self.label:
             d["label"] = self.label
         if self.slot is not None:
@@ -87,54 +113,49 @@ class CMLInterface:
             d["type"] = self.type
         return d
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"CMLInterface(id={self.id}, label={self.label})"
 
 
+@dataclass
 class CMLNode:
     """
     Model for a CML node.
     """
 
-    def __init__(
-        self,
-        id,
-        label=None,
-        node_type=None,
-        x=0,
-        y=0,
-        configuration=None,
-        image_definition=None,
-        ram=None,
-        cpus=None,
-        boot_disk_size=None,
-        data_volume=None,
-        cpu_limit=None,
-        tags=None,
-    ):
-        self.id = id
-        self.label = label or id
-        self.node_type = node_type
-        self.x = x
-        self.y = y
-        self.configuration, self.configuration_files = self._normalize_configuration(
-            configuration
-        )
-        self.image_definition = image_definition
-        self.ram = ram
-        self.cpus = cpus
-        self.boot_disk_size = boot_disk_size
-        self.data_volume = data_volume
-        self.cpu_limit = cpu_limit
-        self.tags = tags or []
-        self.interfaces = []  # list of CMLInterface or str
+    id: str
+    label: str = ""
+    node_type: str | None = None
+    x: float = 0
+    y: float = 0
+    configuration: Any = None
+    image_definition: str | None = None
+    ram: Any | None = None
+    cpus: Any | None = None
+    boot_disk_size: Any | None = None
+    data_volume: Any | None = None
+    cpu_limit: Any | None = None
+    tags: list[Any] | None = None
+    interfaces: list[CMLInterface | str] = field(default_factory=list)
+    configuration_files: list[dict[str, str]] = field(default_factory=list, init=False)
+    gns3_template: str | None = field(default=None, init=False)
+    console_type: str | None = field(default=None, init=False)
+    gns3_compute_type: str | None = field(default=None, init=False)
+    gns3_symbol: str | None = field(default=None, init=False)
+    gns3_properties: dict[str, Any] = field(default_factory=dict, init=False)
+    gns3_template_id: str | None = field(default=None, init=False)
 
-        # Will be filled in during node mapping
-        self.gns3_template = None
-        self.console_type = None
+    def __post_init__(self) -> None:
+        self.label = self.label or self.id
+        self.configuration, self.configuration_files = self._normalize_configuration(
+            self.configuration
+        )
+        self.tags = self.tags or []
 
     @staticmethod
-    def _normalize_configuration(configuration):
+    def _normalize_configuration(
+        configuration: Any,
+    ) -> tuple[str, list[dict[str, str]]]:
         """Normalize legacy text and current named CML config records.
 
         CML exports may represent a node configuration as a string or as a
@@ -148,7 +169,7 @@ class CMLNode:
             return configuration, []
 
         records = configuration if isinstance(configuration, list) else [configuration]
-        normalized = []
+        normalized: list[dict[str, str]] = []
         for index, record in enumerate(records, start=1):
             if not isinstance(record, dict):
                 raise ValueError(
@@ -166,7 +187,7 @@ class CMLNode:
         primary = normalized[0]["content"] if normalized else ""
         return primary, normalized
 
-    def iter_configurations(self):
+    def iter_configurations(self) -> list[dict[str, Any]]:
         """Return every config as a named record without exposing mutable state."""
         if self.configuration_files:
             return [dict(record) for record in self.configuration_files]
@@ -174,11 +195,11 @@ class CMLNode:
             return [{"name": None, "content": self.configuration}]
         return []
 
-    def add_interface(self, interface):
+    def add_interface(self, interface: CMLInterface | str) -> None:
         """Add an interface to the node (CMLInterface or str)."""
         self.interfaces.append(interface)
 
-    def get_interface_label(self, interface_id):
+    def get_interface_label(self, interface_id: Any) -> str | None:
         """Resolve an interface ID to its label, falling back to the ID itself."""
         for iface in self.interfaces:
             if isinstance(iface, CMLInterface):
@@ -188,7 +209,7 @@ class CMLNode:
                 return str(iface)
         return str(interface_id) if interface_id is not None else None
 
-    def get_interface_id(self, interface_ref):
+    def get_interface_id(self, interface_ref: Any) -> Any:
         """Resolve an interface label back to its CML interface ID."""
         for iface in self.interfaces:
             if isinstance(iface, CMLInterface):
@@ -200,13 +221,13 @@ class CMLNode:
                 return iface
         return interface_ref
 
-    def to_dict(self):
-        configuration = (
+    def to_dict(self) -> dict[str, Any]:
+        configuration: Any = (
             [dict(record) for record in self.configuration_files]
             if self.configuration_files
             else self.configuration
         )
-        d = {
+        d: dict[str, Any] = {
             "id": self.id,
             "label": self.label,
             "node_definition": self.node_type,
@@ -235,23 +256,23 @@ class CMLNode:
             d["tags"] = self.tags
         return d
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"CMLNode(id={self.id}, type={self.node_type})"
 
 
+@dataclass
 class CMLLink:
     """
     Model for a CML link.
     """
 
-    def __init__(self, id, node1_id, interface1, node2_id, interface2):
-        self.id = id
-        self.node1_id = node1_id
-        self.interface1 = interface1
-        self.node2_id = node2_id
-        self.interface2 = interface2
+    id: str
+    node1_id: str
+    interface1: Any
+    node2_id: str
+    interface2: Any
 
-    def to_dict(self):
+    def to_dict(self) -> dict[str, Any]:
         return {
             "id": self.id,
             "n1": self.node1_id,
@@ -260,5 +281,8 @@ class CMLLink:
             "i2": self.interface2,
         }
 
-    def __repr__(self):
-        return f"CMLLink(id={self.id}, {self.node1_id}:{self.interface1} <-> {self.node2_id}:{self.interface2})"
+    def __repr__(self) -> str:
+        return (
+            f"CMLLink(id={self.id}, {self.node1_id}:{self.interface1} <-> "
+            f"{self.node2_id}:{self.interface2})"
+        )

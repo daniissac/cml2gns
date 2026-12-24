@@ -2,4 +2,6 @@ include CHANGELOG.md
 include CONTRIBUTING.md
 include LICENSE
 include README.md
+include cml2gns/py.typed
+recursive-include cml2gns/data *.json
 recursive-include tests *.py *.yaml *.yml *.xml

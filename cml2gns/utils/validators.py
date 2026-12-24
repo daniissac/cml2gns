@@ -2,8 +2,14 @@
 Validation utilities for cml2gns.
 """
 
+from __future__ import annotations
+
 import logging
 import uuid
+from typing import Any
+
+from cml2gns.models.gns3_model import GNS3Project
+from cml2gns.models.topology import ParsedTopology
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +31,7 @@ GNS3_NODE_TYPES = {
 }
 
 
-def _validate_uuid(value, label):
+def _validate_uuid(value: Any, label: str) -> None:
     """Raise a readable error when a GNS3 identifier is not a UUID."""
     try:
         parsed = uuid.UUID(str(value))
@@ -35,7 +41,7 @@ def _validate_uuid(value, label):
         raise ValueError(f"Invalid GNS3 project: {label} must be a canonical UUID")
 
 
-def validate_topology(topology):
+def validate_topology(topology: ParsedTopology) -> bool:
     """
     Validate a parsed topology for completeness and correctness.
 
@@ -71,7 +77,7 @@ def validate_topology(topology):
     return True
 
 
-def validate_gns3_project(project):
+def validate_gns3_project(project: GNS3Project) -> bool:
     """
     Validate a GNS3 project for completeness and correctness.
 
@@ -97,7 +103,7 @@ def validate_gns3_project(project):
         logger.error("GNS3 project has no nodes")
         raise ValueError("Invalid GNS3 project: No nodes found")
 
-    names = set()
+    names: set[str] = set()
     for node_id, node in project.nodes.items():
         _validate_uuid(node_id, f"node_id {node_id}")
         if node.node_id != node_id:

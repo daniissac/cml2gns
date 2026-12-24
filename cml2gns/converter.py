@@ -1,20 +1,27 @@
 """
 Main converter module for cml2gns.
+
+``Converter`` remains the public orchestration interface. File detection,
+parsing, and live deployment live in focused helper modules.
 """
 
-import json
+from __future__ import annotations
+
 import logging
 import uuid
 from pathlib import Path
+from typing import Any
 
-import yaml
-
+from cml2gns.deployer import deploy_topology, server_endpoint
+from cml2gns.generators.cml_generator import CMLGenerator
+from cml2gns.generators.containerlab_generator import ContainerlabGenerator
 from cml2gns.generators.gns3_generator import GNS3Generator
-from cml2gns.models.gns3_model import GNS3Link
 from cml2gns.parsers.cml_parser import CMLParser
+from cml2gns.parsers.gns3_parser import GNS3Parser
 from cml2gns.parsers.virl_parser import VIRLParser
+from cml2gns.pipeline import detect_file_type, parse_topology, unmapped_node_types
 from cml2gns.utils.config import GNS3_VERSION_REVISIONS, validate_node_mappings
-from cml2gns.utils.node_mappings import lookup_node_mapping, map_nodes
+from cml2gns.utils.node_mappings import map_nodes
 from cml2gns.utils.topology_diff import diff_topologies
 from cml2gns.utils.validators import validate_topology
 from cml2gns.utils.visualizer import visualize_topology
@@ -29,11 +36,11 @@ class Converter:
 
     def __init__(
         self,
-        node_mappings=None,
-        strict=False,
-        gns3_version=None,
-        normalize_configs=False,
-    ):
+        node_mappings: dict[str, Any] | None = None,
+        strict: bool = False,
+        gns3_version: str | None = None,
+        normalize_configs: bool = False,
+    ) -> None:
         """
         Args:
             node_mappings (dict): Custom node mappings configuration
@@ -68,97 +75,30 @@ class Converter:
             config_transformer=config_transformer,
         )
 
-    def _detect_file_type(self, input_file):
+    def _detect_file_type(self, input_file: str | Path) -> str:
         """
         Detect if the input file is CML, VIRL, or GNS3 format.
 
         Returns:
             str: "cml", "virl", or "gns3"
         """
-        input_file = Path(input_file)
-        lower_name = input_file.name.lower()
+        return detect_file_type(input_file)
 
-        if lower_name.endswith((".clab.yml", ".clab.yaml")):
-            logger.info(f"Detected containerlab format for {input_file}")
-            return "containerlab"
-
-        if input_file.suffix.lower() == ".gns3":
-            logger.info(f"Detected GNS3 format for {input_file}")
-            return "gns3"
-
-        if input_file.suffix.lower() in {".xml", ".virl"}:
-            logger.info(f"Detected VIRL format for {input_file}")
-            return "virl"
-
-        with open(input_file, encoding="utf-8") as f:
-            content = f.read()
-
-        if content.lstrip().startswith("{"):
-            try:
-                data = json.loads(content)
-                if isinstance(data, dict) and (
-                    data.get("type") == "topology" or "topology" in data
-                ):
-                    logger.info(f"Detected GNS3 format for {input_file}")
-                    return "gns3"
-            except (json.JSONDecodeError, UnicodeDecodeError):
-                pass
-
-        if content.lstrip().startswith("<"):
-            logger.info(f"Detected VIRL format for {input_file}")
-            return "virl"
-
-        try:
-            data = yaml.safe_load(content)
-        except yaml.YAMLError:
-            data = None
-
-        if isinstance(data, dict) and any(
-            key in data for key in ("lab", "topology", "nodes")
-        ):
-            logger.info(f"Detected CML format for {input_file}")
-            return "cml"
-
-        logger.error(f"Could not determine file type for {input_file}")
-        raise ValueError(
-            f"Unknown file format for {input_file}. "
-            f"Must be CML, VIRL, GNS3, or containerlab."
+    def _parse(self, input_file: str | Path) -> tuple[Any, str]:
+        """Parse an input file and return the topology and detected file type."""
+        return parse_topology(
+            input_file,
+            cml_parser=self.cml_parser,
+            virl_parser=self.virl_parser,
         )
 
-    def _parse(self, input_file):
-        """Parse an input file and return the topology and detected file type."""
-        input_file = Path(input_file)
-        file_type = self._detect_file_type(input_file)
-
-        if file_type == "cml":
-            topology = self.cml_parser.parse(input_file)
-        elif file_type == "virl":
-            topology = self.virl_parser.parse(input_file)
-        elif file_type == "gns3":
-            from cml2gns.parsers.gns3_parser import GNS3Parser
-
-            topology = GNS3Parser().parse(input_file)
-        elif file_type == "containerlab":
-            from cml2gns.parsers.containerlab_parser import ContainerlabParser
-
-            topology = ContainerlabParser().parse(input_file)
-        else:
-            raise ValueError(f"Unsupported file type: {file_type}")
-
-        return topology, file_type
-
-    def validate_file(self, input_file):
+    def validate_file(self, input_file: str | Path) -> dict[str, Any]:
         """
         Parse and validate a CML/VIRL file without converting it.
         """
         topology, file_type = self._parse(input_file)
         validate_topology(topology)
-
-        unmapped = set()
-        for node in topology.nodes.values():
-            node_type = node.node_type or "unknown"
-            if lookup_node_mapping(node_type, self.node_mappings) is None:
-                unmapped.add(node_type)
+        unmapped = unmapped_node_types(topology, self.node_mappings)
 
         return {
             "file_type": file_type,
@@ -168,24 +108,26 @@ class Converter:
             "unmapped_types": sorted(unmapped),
         }
 
-    def convert(self, input_file, output_dir, dry_run=False, portable=False):
+    def convert(
+        self,
+        input_file: str | Path,
+        output_dir: str | Path,
+        dry_run: bool = False,
+        portable: bool = False,
+    ) -> dict[str, Any]:
         """
         Convert a CML/VIRL file to GNS3 project.
         """
-        input_file = Path(input_file)
-        output_dir = Path(output_dir)
+        input_path = Path(input_file)
+        output_path = Path(output_dir)
 
-        logger.info(f"Starting conversion of {input_file} to {output_dir}")
+        logger.info(f"Starting conversion of {input_path} to {output_path}")
 
-        topology, _ = self._parse(input_file)
+        topology, _ = self._parse(input_path)
         validate_topology(topology)
         mapped_topology = map_nodes(topology, self.node_mappings)
 
-        unmapped = {
-            n.node_type or "unknown"
-            for n in mapped_topology.nodes.values()
-            if lookup_node_mapping(n.node_type or "unknown", self.node_mappings) is None
-        }
+        unmapped = unmapped_node_types(mapped_topology, self.node_mappings)
 
         if unmapped and self.strict:
             raise ValueError(
@@ -205,7 +147,7 @@ class Converter:
         project_uuid = str(uuid.uuid4())
         result = self.gns3_generator.generate(
             mapped_topology,
-            output_dir,
+            output_path,
             project_uuid,
             portable=portable,
         )
@@ -216,7 +158,7 @@ class Converter:
         )
         return result
 
-    def diff(self, file_a, file_b):
+    def diff(self, file_a: str | Path, file_b: str | Path) -> dict[str, Any]:
         """
         Compare two topology files and return a diff report.
 
@@ -232,189 +174,62 @@ class Converter:
             label_b=str(file_b),
         )
 
-    def visualize(self, input_file):
+    def visualize(self, input_file: str | Path) -> str:
         """Return an ASCII visualization of a topology file."""
         topology, _ = self._parse(input_file)
         return visualize_topology(topology)
 
-    def export_containerlab(self, input_file, output_file):
+    def export_containerlab(
+        self, input_file: str | Path, output_file: str | Path
+    ) -> dict[str, Any]:
         """Convert any supported topology file to containerlab .clab.yml."""
         topology, _ = self._parse(input_file)
         validate_topology(topology)
         mapped_topology = map_nodes(topology, self.node_mappings)
 
-        from cml2gns.generators.containerlab_generator import ContainerlabGenerator
-
         generator = ContainerlabGenerator()
         return generator.generate(mapped_topology, output_file)
 
-    def reverse_convert(self, input_file, output_file):
+    def reverse_convert(
+        self, input_file: str | Path, output_file: str | Path
+    ) -> dict[str, Any]:
         """
         Convert a GNS3 project file back to CML YAML.
         """
-        input_file = Path(input_file)
-        output_file = Path(output_file)
+        input_path = Path(input_file)
+        output_path = Path(output_file)
 
-        from cml2gns.generators.cml_generator import CMLGenerator
-        from cml2gns.parsers.gns3_parser import GNS3Parser
-
-        topology = GNS3Parser().parse(input_file)
+        topology = GNS3Parser().parse(input_path)
         validate_topology(topology)
 
         generator = CMLGenerator()
-        result = generator.generate(topology, output_file)
+        result = generator.generate(topology, output_path)
 
         logger.info(
             f"Reverse conversion complete. Wrote {result['node_count']} nodes "
-            f"and {result['link_count']} links to {output_file}"
+            f"and {result['link_count']} links to {output_path}"
         )
         return result
 
-    def deploy(self, input_file, client, project_name=None, rollback_on_error=True):
-        """Create a runnable project on a GNS3 server from installed templates.
-
-        Offline ``.gns3`` generation cannot infer proprietary image filenames
-        or local template settings. Server deployment resolves the mappings
-        against templates that are actually installed and asks GNS3 to create
-        each node from those templates.
-        """
-        topology, file_type = self._parse(input_file)
-        validate_topology(topology)
-
-        used_mappings = {}
-        unmapped = set()
-        for node in topology.nodes.values():
-            node_type = node.node_type or "unknown"
-            mapping = lookup_node_mapping(node_type, self.node_mappings)
-            if mapping is None:
-                unmapped.add(node_type)
-            else:
-                used_mappings[node_type] = mapping
-
-        if unmapped:
-            raise ValueError(
-                "Cannot deploy unmapped node types: " + ", ".join(sorted(unmapped))
-            )
-
-        resolved, missing_templates = client.resolve_node_mappings(used_mappings)
-        if missing_templates:
-            raise ValueError(
-                "Required GNS3 templates are not installed: "
-                + ", ".join(sorted(set(missing_templates)))
-            )
-
-        project = client.create_project(project_name or topology.name)
-        if not isinstance(project, dict) or not project.get("project_id"):
-            raise ValueError("GNS3 server did not return a project_id")
-
-        project_id = project["project_id"]
-        created_nodes = {}
-        created_links = 0
-        created_drawings = 0
-
-        try:
-            for node in topology.nodes.values():
-                mapping = lookup_node_mapping(node.node_type or "unknown", resolved)
-                server_node = client.create_node_from_template(
-                    project_id=project_id,
-                    template_id=mapping["template_id"],
-                    name=node.label,
-                    x=node.x or 0,
-                    y=node.y or 0,
-                )
-                if not isinstance(server_node, dict) or not server_node.get("node_id"):
-                    raise ValueError(
-                        f"GNS3 server did not return a node_id for {node.label}"
-                    )
-                created_nodes[node.id] = server_node
-
-            for link in topology.links.values():
-                node1 = created_nodes[link.node1_id]
-                node2 = created_nodes[link.node2_id]
-                endpoints = [
-                    self._server_endpoint(node1, link.interface1),
-                    self._server_endpoint(node2, link.interface2),
-                ]
-                link_model = GNS3Link(
-                    interface1=link.interface1,
-                    interface2=link.interface2,
-                )
-                client.create_link(
-                    project_id,
-                    endpoints,
-                    link_type=link_model._detect_link_type(),
-                )
-                created_links += 1
-
-            from cml2gns.utils.annotations import extract_drawings
-
-            for drawing in extract_drawings(topology):
-                client.create_drawing(project_id, drawing.to_dict())
-                created_drawings += 1
-        except Exception:
-            if rollback_on_error:
-                try:
-                    client.delete_project(project_id)
-                except Exception:
-                    logger.exception(
-                        "Failed to roll back partial GNS3 project %s", project_id
-                    )
-            raise
-
-        config_count = sum(
-            len(node.iter_configurations())
-            if hasattr(node, "iter_configurations")
-            else int(bool(node.configuration))
-            for node in topology.nodes.values()
+    def deploy(
+        self,
+        input_file: str | Path,
+        client: Any,
+        project_name: str | None = None,
+        rollback_on_error: bool = True,
+    ) -> dict[str, Any]:
+        """Create a runnable project on a GNS3 server from installed templates."""
+        return deploy_topology(
+            input_file,
+            client,
+            self.node_mappings,
+            project_name=project_name,
+            rollback_on_error=rollback_on_error,
+            cml_parser=self.cml_parser,
+            virl_parser=self.virl_parser,
         )
-        return {
-            "project_id": project_id,
-            "project_name": project.get("name") or project_name or topology.name,
-            "project_url": f"{client.base_url}/v2/projects/{project_id}",
-            "file_type": file_type,
-            "node_count": len(created_nodes),
-            "link_count": created_links,
-            "drawing_count": created_drawings,
-            "config_count": config_count,
-        }
 
     @staticmethod
-    def _server_endpoint(server_node, interface):
+    def _server_endpoint(server_node: dict[str, Any], interface: Any) -> dict[str, Any]:
         """Resolve a CML interface label to a server node adapter/port pair."""
-        ports = server_node.get("ports") or []
-        normalized = str(interface or "").casefold().replace(" ", "")
-
-        for port in ports:
-            names = (port.get("name"), port.get("short_name"))
-            if any(
-                name is not None and str(name).casefold().replace(" ", "") == normalized
-                for name in names
-            ):
-                return {
-                    "node_id": server_node["node_id"],
-                    "adapter_number": int(port.get("adapter_number", 0)),
-                    "port_number": int(port.get("port_number", 0)),
-                }
-
-        adapter, port_number = GNS3Link._parse_interface(interface)
-        if ports:
-            for port in ports:
-                if (
-                    int(port.get("adapter_number", -1)) == adapter
-                    and int(port.get("port_number", -1)) == port_number
-                ):
-                    return {
-                        "node_id": server_node["node_id"],
-                        "adapter_number": adapter,
-                        "port_number": port_number,
-                    }
-            raise ValueError(
-                f"Interface '{interface}' is not available on GNS3 node "
-                f"'{server_node.get('name', server_node['node_id'])}'"
-            )
-
-        return {
-            "node_id": server_node["node_id"],
-            "adapter_number": adapter,
-            "port_number": port_number,
-        }
+        return server_endpoint(server_node, interface)

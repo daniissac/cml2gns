@@ -6,8 +6,11 @@ and CML 2.5+-style (list-based nodes/links with n1/i1 shorthand, interface
 definitions, and ``lab`` root key).
 """
 
+from __future__ import annotations
+
 import logging
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -21,7 +24,7 @@ class CMLParser:
     Parser for Cisco Modeling Labs (CML) YAML topology files.
     """
 
-    def parse(self, file_path):
+    def parse(self, file_path: str | Path) -> CMLTopology:
         """
         Parse a CML YAML file into a topology model.
 
@@ -72,7 +75,9 @@ class CMLParser:
             raise ValueError(f"Error parsing CML file: {str(e)}")
 
     @staticmethod
-    def _extract_topology_section(yaml_data, file_path):
+    def _extract_topology_section(
+        yaml_data: Any, file_path: str | Path
+    ) -> dict[str, Any]:
         """Extract the topology/lab section from the parsed YAML data."""
         if not isinstance(yaml_data, dict):
             raise ValueError("CML file root must be a YAML mapping")
@@ -91,15 +96,17 @@ class CMLParser:
             return section
 
         for key in ("topology", "lab"):
-            section = yaml_data.get(key)
-            if isinstance(section, dict):
-                return section
+            nested = yaml_data.get(key)
+            if isinstance(nested, dict):
+                return nested
 
         raise ValueError(
             f"Missing 'topology' or 'lab' section in CML file: {file_path}"
         )
 
-    def _parse_nodes(self, topology, topology_data):
+    def _parse_nodes(
+        self, topology: CMLTopology, topology_data: dict[str, Any]
+    ) -> None:
         """Parse nodes from dict-keyed or list-based format."""
         nodes_data = topology_data.get("nodes")
         if not nodes_data:
@@ -112,7 +119,9 @@ class CMLParser:
         else:
             raise ValueError("'nodes' section must be a mapping or a list")
 
-    def _parse_nodes_dict(self, topology, nodes_data):
+    def _parse_nodes_dict(
+        self, topology: CMLTopology, nodes_data: dict[Any, Any]
+    ) -> None:
         """Parse nodes stored as {node_id: {fields...}}."""
         for node_id, node_data in nodes_data.items():
             if not isinstance(node_data, dict):
@@ -120,7 +129,7 @@ class CMLParser:
             node = self._build_node(str(node_id), node_data)
             topology.add_node(node)
 
-    def _parse_nodes_list(self, topology, nodes_data):
+    def _parse_nodes_list(self, topology: CMLTopology, nodes_data: list[Any]) -> None:
         """Parse nodes stored as [{id: ..., ...}, ...]."""
         for idx, node_data in enumerate(nodes_data):
             if not isinstance(node_data, dict):
@@ -133,7 +142,7 @@ class CMLParser:
             topology.add_node(node)
 
     @staticmethod
-    def _build_node(node_id, node_data):
+    def _build_node(node_id: str, node_data: dict[str, Any]) -> CMLNode:
         node = CMLNode(
             id=node_id,
             label=node_data.get("label", node_id),
@@ -169,7 +178,9 @@ class CMLParser:
 
         return node
 
-    def _parse_links(self, topology, topology_data):
+    def _parse_links(
+        self, topology: CMLTopology, topology_data: dict[str, Any]
+    ) -> None:
         """Parse links from dict-keyed or list-based format."""
         links_data = topology_data.get("links")
         if not links_data:
@@ -182,7 +193,9 @@ class CMLParser:
         else:
             raise ValueError("'links' section must be a mapping or a list")
 
-    def _parse_links_dict(self, topology, links_data):
+    def _parse_links_dict(
+        self, topology: CMLTopology, links_data: dict[Any, Any]
+    ) -> None:
         for link_id, link_data in links_data.items():
             if not isinstance(link_data, dict):
                 continue
@@ -190,7 +203,7 @@ class CMLParser:
             if link:
                 topology.add_link(link)
 
-    def _parse_links_list(self, topology, links_data):
+    def _parse_links_list(self, topology: CMLTopology, links_data: list[Any]) -> None:
         for idx, link_data in enumerate(links_data):
             if not isinstance(link_data, dict):
                 continue
@@ -200,7 +213,9 @@ class CMLParser:
                 topology.add_link(link)
 
     @staticmethod
-    def _build_link(link_id, link_data, topology):
+    def _build_link(
+        link_id: str, link_data: dict[str, Any], topology: CMLTopology
+    ) -> CMLLink | None:
         """Build a CMLLink supporting both old and new key conventions."""
         node1 = CMLParser._first_present(link_data, "node_a", "n1", "src")
         node2 = CMLParser._first_present(link_data, "node_b", "n2", "dst")
@@ -227,7 +242,7 @@ class CMLParser:
         )
 
     @staticmethod
-    def _first_present(data, *keys):
+    def _first_present(data: dict[str, Any], *keys: str) -> Any:
         """Return the first present, non-null value without dropping zero."""
         for key in keys:
             if key in data and data[key] is not None:
@@ -235,7 +250,7 @@ class CMLParser:
         return None
 
     @staticmethod
-    def _resolve_interface(node_id, iface_ref, topology):
+    def _resolve_interface(node_id: str, iface_ref: Any, topology: CMLTopology) -> Any:
         """Resolve an interface reference to a label.
 
         If the reference is a numeric interface ID and the node has interface
@@ -251,7 +266,9 @@ class CMLParser:
         return node.get_interface_label(iface_ref)
 
     @staticmethod
-    def _parse_annotations(topology, topology_data):
+    def _parse_annotations(
+        topology: CMLTopology, topology_data: dict[str, Any]
+    ) -> None:
         """Extract annotations/notes from the topology data."""
         annotations = topology_data.get("annotations")
         if isinstance(annotations, list):

@@ -5,14 +5,17 @@ Converts CML notes and VIRL annotations into GNS3 drawing objects
 so that topology labels and documentation survive the conversion.
 """
 
+from __future__ import annotations
+
 import logging
 
 from cml2gns.models.gns3_model import GNS3Drawing
+from cml2gns.models.topology import ParsedTopology
 
 logger = logging.getLogger(__name__)
 
 
-def extract_drawings(topology):
+def extract_drawings(topology: ParsedTopology) -> list[GNS3Drawing]:
     """
     Extract annotation/drawing objects from a parsed topology.
 
@@ -24,7 +27,7 @@ def extract_drawings(topology):
     Returns:
         list[GNS3Drawing]
     """
-    drawings = []
+    drawings: list[GNS3Drawing] = []
     y_offset = -150
 
     notes = getattr(topology, "notes", "") or ""

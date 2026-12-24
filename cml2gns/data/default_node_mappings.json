@@ -1,0 +1,336 @@
+{
+  "iosv": {
+    "gns3_template": "Cisco IOSv",
+    "console_type": "telnet",
+    "compute_type": "qemu",
+    "symbol": ":/symbols/classic/router.svg",
+    "properties": {
+      "ram": 512,
+      "adapters": 4,
+      "adapter_type": "e1000"
+    }
+  },
+  "csr1000v": {
+    "gns3_template": "Cisco CSR1000v",
+    "console_type": "telnet",
+    "compute_type": "qemu",
+    "symbol": ":/symbols/classic/router.svg",
+    "properties": {
+      "ram": 3072,
+      "adapters": 4,
+      "adapter_type": "virtio-net-pci"
+    }
+  },
+  "cat8000v": {
+    "gns3_template": "Cisco Catalyst 8000V",
+    "console_type": "telnet",
+    "compute_type": "qemu",
+    "symbol": ":/symbols/classic/router.svg",
+    "properties": {
+      "ram": 4096,
+      "adapters": 4,
+      "adapter_type": "virtio-net-pci"
+    }
+  },
+  "iosxrv": {
+    "gns3_template": "Cisco IOS XRv",
+    "console_type": "telnet",
+    "compute_type": "qemu",
+    "symbol": ":/symbols/classic/router.svg",
+    "properties": {
+      "ram": 3072,
+      "adapters": 4,
+      "adapter_type": "e1000"
+    }
+  },
+  "iosxrv9000": {
+    "gns3_template": "Cisco IOS XRv 9000",
+    "console_type": "telnet",
+    "compute_type": "qemu",
+    "symbol": ":/symbols/classic/router.svg",
+    "properties": {
+      "ram": 8192,
+      "adapters": 7,
+      "adapter_type": "virtio-net-pci"
+    }
+  },
+  "isrv": {
+    "gns3_template": "Cisco ISRv",
+    "console_type": "telnet",
+    "compute_type": "qemu",
+    "symbol": ":/symbols/classic/router.svg",
+    "properties": {
+      "ram": 4096,
+      "adapters": 4,
+      "adapter_type": "virtio-net-pci"
+    }
+  },
+  "iosvl2": {
+    "gns3_template": "Cisco IOSvL2",
+    "console_type": "telnet",
+    "compute_type": "qemu",
+    "symbol": ":/symbols/classic/ethernet_switch.svg",
+    "properties": {
+      "ram": 512,
+      "adapters": 4,
+      "adapter_type": "e1000"
+    }
+  },
+  "cat9000v": {
+    "gns3_template": "Cisco Catalyst 9000V",
+    "console_type": "telnet",
+    "compute_type": "qemu",
+    "symbol": ":/symbols/classic/ethernet_switch.svg",
+    "properties": {
+      "ram": 4096,
+      "adapters": 4,
+      "adapter_type": "virtio-net-pci"
+    }
+  },
+  "cat9kv": {
+    "gns3_template": "Cisco Catalyst 9000V",
+    "console_type": "telnet",
+    "compute_type": "qemu",
+    "symbol": ":/symbols/classic/ethernet_switch.svg",
+    "properties": {
+      "ram": 4096,
+      "adapters": 4,
+      "adapter_type": "virtio-net-pci"
+    }
+  },
+  "nxosv": {
+    "gns3_template": "Cisco NX-OSv",
+    "console_type": "telnet",
+    "compute_type": "qemu",
+    "symbol": ":/symbols/classic/multilayer_switch.svg",
+    "properties": {
+      "ram": 4096,
+      "adapters": 8,
+      "adapter_type": "e1000"
+    }
+  },
+  "nxosv9000": {
+    "gns3_template": "Cisco NX-OSv 9000",
+    "console_type": "telnet",
+    "compute_type": "qemu",
+    "symbol": ":/symbols/classic/multilayer_switch.svg",
+    "properties": {
+      "ram": 8192,
+      "adapters": 10,
+      "adapter_type": "virtio-net-pci"
+    }
+  },
+  "asav": {
+    "gns3_template": "Cisco ASAv",
+    "console_type": "telnet",
+    "compute_type": "qemu",
+    "symbol": ":/symbols/classic/firewall.svg",
+    "properties": {
+      "ram": 2048,
+      "adapters": 4,
+      "adapter_type": "virtio-net-pci"
+    }
+  },
+  "ftdv": {
+    "gns3_template": "Cisco FTDv",
+    "console_type": "telnet",
+    "compute_type": "qemu",
+    "symbol": ":/symbols/classic/firewall.svg",
+    "properties": {
+      "ram": 8192,
+      "adapters": 4,
+      "adapter_type": "virtio-net-pci"
+    }
+  },
+  "iol": {
+    "gns3_template": "Cisco IOL",
+    "console_type": "telnet",
+    "compute_type": "iou",
+    "symbol": ":/symbols/classic/router.svg",
+    "properties": {
+      "ram": 256
+    }
+  },
+  "ioll2": {
+    "gns3_template": "Cisco IOL L2",
+    "console_type": "telnet",
+    "compute_type": "iou",
+    "symbol": ":/symbols/classic/ethernet_switch.svg",
+    "properties": {
+      "ram": 256
+    }
+  },
+  "vmanage": {
+    "gns3_template": "Cisco vManage",
+    "console_type": "telnet",
+    "compute_type": "qemu",
+    "symbol": ":/symbols/classic/server.svg",
+    "properties": {
+      "ram": 16384,
+      "adapters": 2,
+      "adapter_type": "virtio-net-pci"
+    }
+  },
+  "vbond": {
+    "gns3_template": "Cisco vBond",
+    "console_type": "telnet",
+    "compute_type": "qemu",
+    "symbol": ":/symbols/classic/router.svg",
+    "properties": {
+      "ram": 2048,
+      "adapters": 4,
+      "adapter_type": "virtio-net-pci"
+    }
+  },
+  "vsmart": {
+    "gns3_template": "Cisco vSmart",
+    "console_type": "telnet",
+    "compute_type": "qemu",
+    "symbol": ":/symbols/classic/router.svg",
+    "properties": {
+      "ram": 4096,
+      "adapters": 2,
+      "adapter_type": "virtio-net-pci"
+    }
+  },
+  "vedge": {
+    "gns3_template": "Cisco vEdge",
+    "console_type": "telnet",
+    "compute_type": "qemu",
+    "symbol": ":/symbols/classic/router.svg",
+    "properties": {
+      "ram": 2048,
+      "adapters": 4,
+      "adapter_type": "virtio-net-pci"
+    }
+  },
+  "linux": {
+    "gns3_template": "Linux",
+    "console_type": "telnet",
+    "compute_type": "qemu",
+    "symbol": ":/symbols/classic/computer.svg",
+    "properties": {
+      "ram": 512,
+      "adapters": 1,
+      "adapter_type": "virtio-net-pci"
+    }
+  },
+  "alpine": {
+    "gns3_template": "Alpine Linux",
+    "console_type": "telnet",
+    "compute_type": "docker",
+    "symbol": ":/symbols/classic/computer.svg",
+    "properties": {}
+  },
+  "ubuntu": {
+    "gns3_template": "Ubuntu",
+    "console_type": "telnet",
+    "compute_type": "qemu",
+    "symbol": ":/symbols/classic/computer.svg",
+    "properties": {
+      "ram": 1024,
+      "adapters": 1,
+      "adapter_type": "virtio-net-pci"
+    }
+  },
+  "coreos": {
+    "gns3_template": "CoreOS",
+    "console_type": "telnet",
+    "compute_type": "qemu",
+    "symbol": ":/symbols/classic/computer.svg",
+    "properties": {
+      "ram": 2048,
+      "adapters": 1,
+      "adapter_type": "virtio-net-pci"
+    }
+  },
+  "server": {
+    "gns3_template": "Linux",
+    "console_type": "telnet",
+    "compute_type": "qemu",
+    "symbol": ":/symbols/classic/server.svg",
+    "properties": {
+      "ram": 1024,
+      "adapters": 1,
+      "adapter_type": "virtio-net-pci"
+    }
+  },
+  "desktop": {
+    "gns3_template": "Linux",
+    "console_type": "vnc",
+    "compute_type": "qemu",
+    "symbol": ":/symbols/classic/computer.svg",
+    "properties": {
+      "ram": 1024,
+      "adapters": 1,
+      "adapter_type": "virtio-net-pci"
+    }
+  },
+  "routem": {
+    "gns3_template": "Linux",
+    "console_type": "telnet",
+    "compute_type": "qemu",
+    "symbol": ":/symbols/classic/router.svg",
+    "properties": {
+      "ram": 256,
+      "adapters": 2,
+      "adapter_type": "virtio-net-pci"
+    }
+  },
+  "wan_emulator": {
+    "gns3_template": "WAN Emulator",
+    "console_type": "none",
+    "compute_type": "qemu",
+    "symbol": ":/symbols/classic/cloud.svg",
+    "properties": {}
+  },
+  "unmanaged_switch": {
+    "gns3_template": "Ethernet switch",
+    "console_type": "none",
+    "compute_type": "ethernet_switch",
+    "symbol": ":/symbols/classic/ethernet_switch.svg",
+    "properties": {}
+  },
+  "trex": {
+    "gns3_template": "TRex",
+    "console_type": "telnet",
+    "compute_type": "docker",
+    "symbol": ":/symbols/classic/computer.svg",
+    "properties": {}
+  },
+  "external_connector": {
+    "gns3_template": "Cloud",
+    "console_type": "none",
+    "compute_type": "cloud",
+    "symbol": ":/symbols/classic/cloud.svg",
+    "properties": {}
+  },
+  "lxc-iperf": {
+    "gns3_template": "Linux",
+    "console_type": "telnet",
+    "compute_type": "docker",
+    "symbol": ":/symbols/classic/computer.svg",
+    "properties": {}
+  },
+  "lxc-ostinato-drone": {
+    "gns3_template": "TRex",
+    "console_type": "telnet",
+    "compute_type": "docker",
+    "symbol": ":/symbols/classic/computer.svg",
+    "properties": {}
+  },
+  "lxc-routem": {
+    "gns3_template": "Linux",
+    "console_type": "telnet",
+    "compute_type": "docker",
+    "symbol": ":/symbols/classic/router.svg",
+    "properties": {}
+  },
+  "management-lxc": {
+    "gns3_template": "Linux",
+    "console_type": "telnet",
+    "compute_type": "docker",
+    "symbol": ":/symbols/classic/computer.svg",
+    "properties": {}
+  }
+}

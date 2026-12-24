@@ -2,8 +2,11 @@
 Parser for containerlab .clab.yml topology files.
 """
 
+from __future__ import annotations
+
 import logging
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -37,7 +40,7 @@ class ContainerlabParser:
     Parser for containerlab .clab.yml topology files.
     """
 
-    def parse(self, file_path):
+    def parse(self, file_path: str | Path) -> CMLTopology:
         file_path = Path(file_path)
         logger.info(f"Parsing containerlab file: {file_path}")
 
@@ -132,7 +135,9 @@ class ContainerlabParser:
             raise ValueError(f"Error parsing containerlab file: {e}")
 
     @staticmethod
-    def _parse_link_entry(entry):
+    def _parse_link_entry(
+        entry: Any,
+    ) -> list[tuple[str, str]] | None:
         """Parse a containerlab link entry into [(node, iface), ...]."""
         if isinstance(entry, dict):
             eps = entry.get("endpoints", [])
@@ -149,7 +154,7 @@ class ContainerlabParser:
         return None
 
     @staticmethod
-    def _split_endpoint(ep_str):
+    def _split_endpoint(ep_str: Any) -> tuple[str, str]:
         """Split 'node:interface' string."""
         ep_str = str(ep_str).strip()
         if ":" in ep_str:

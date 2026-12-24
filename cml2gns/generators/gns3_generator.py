@@ -2,15 +2,20 @@
 Generator for GNS3 project files.
 """
 
+from __future__ import annotations
+
 import json
 import logging
 import re
 import uuid
 import zipfile
 from pathlib import Path
+from typing import Any
 
 from cml2gns.models.gns3_model import GNS3Link, GNS3Node, GNS3Project
+from cml2gns.models.topology import ParsedTopology
 from cml2gns.utils.annotations import extract_drawings
+from cml2gns.utils.config_transform import ConfigTransformer
 from cml2gns.utils.validators import validate_gns3_project
 
 logger = logging.getLogger(__name__)
@@ -21,7 +26,12 @@ class GNS3Generator:
     Generator for GNS3 project files from parsed CML/VIRL topologies.
     """
 
-    def __init__(self, gns3_version=None, gns3_revision=None, config_transformer=None):
+    def __init__(
+        self,
+        gns3_version: str | None = None,
+        gns3_revision: int | None = None,
+        config_transformer: ConfigTransformer | None = None,
+    ) -> None:
         self.gns3_version = gns3_version
         self.gns3_revision = gns3_revision
         # CML startup configuration is preserved byte-for-byte by default.
@@ -29,7 +39,13 @@ class GNS3Generator:
         # opt-in normalization pipeline.
         self.config_transformer = config_transformer
 
-    def generate(self, topology, output_dir, project_id=None, portable=False):
+    def generate(
+        self,
+        topology: ParsedTopology,
+        output_dir: str | Path,
+        project_id: str | None = None,
+        portable: bool = False,
+    ) -> dict[str, Any]:
         """
         Generate a GNS3 project from a parsed topology.
 
@@ -45,7 +61,7 @@ class GNS3Generator:
         logger.info(f"Generating GNS3 project in {output_dir}")
         output_dir = Path(output_dir)
 
-        kwargs = {}
+        kwargs: dict[str, Any] = {}
         if self.gns3_version:
             kwargs["version"] = self.gns3_version
         if self.gns3_revision is not None:
@@ -57,8 +73,8 @@ class GNS3Generator:
             **kwargs,
         )
 
-        node_map = {}
-        config_files = []
+        node_map: dict[str, str | None] = {}
+        config_files: list[tuple[Path, str, str]] = []
 
         for node in topology.nodes.values():
             gns3_node = GNS3Node(
@@ -87,9 +103,9 @@ class GNS3Generator:
                 )
             )
             node_name = self._safe_filename(gns3_node.name, fallback="node")
-            used_names = set()
+            used_names: set[str] = set()
             for index, config in enumerate(node_configs, start=1):
-                transformed = config["content"]
+                transformed = str(config.get("content") or "")
                 if self.config_transformer is not None:
                     transformed = self.config_transformer.transform(
                         transformed,
@@ -130,11 +146,11 @@ class GNS3Generator:
         if config_files:
             config_dir = output_dir / "configs"
             config_dir.mkdir(exist_ok=True)
-            for relative_path, config, source_node_id in config_files:
+            for relative_path, config_text, source_node_id in config_files:
                 config_file = config_dir / relative_path
                 config_file.parent.mkdir(parents=True, exist_ok=True)
                 with open(config_file, "w", encoding="utf-8") as f:
-                    f.write(config)
+                    f.write(config_text)
                 logger.debug(
                     f"Saved configuration for node {source_node_id} to {config_file}"
                 )
@@ -146,7 +162,7 @@ class GNS3Generator:
 
         logger.info(f"Created GNS3 project file: {project_file}")
 
-        result = {
+        result: dict[str, Any] = {
             "project_file": str(project_file),
             "node_count": len(project.nodes),
             "link_count": len(project.links),
@@ -161,14 +177,14 @@ class GNS3Generator:
         return result
 
     @staticmethod
-    def _safe_filename(value, fallback):
+    def _safe_filename(value: Any, fallback: str) -> str:
         """Return a filesystem-safe name without changing the project label."""
         value = re.sub(r"[^\w.-]+", "_", str(value or ""), flags=re.UNICODE)
         value = value.strip("._")
         return value or fallback
 
     @staticmethod
-    def _deduplicate_filename(filename, used_names):
+    def _deduplicate_filename(filename: str, used_names: set[str]) -> str:
         """Keep named config sidecars distinct after filename sanitization."""
         candidate = filename
         stem = Path(filename).stem
@@ -181,7 +197,7 @@ class GNS3Generator:
         return candidate
 
     @staticmethod
-    def _create_portable(output_dir, project_name):
+    def _create_portable(output_dir: str | Path, project_name: str) -> Path:
         """Bundle the output directory into a GNS3 portable project archive."""
         output_dir = Path(output_dir)
         archive_path = output_dir.parent / f"{project_name}.gns3project"

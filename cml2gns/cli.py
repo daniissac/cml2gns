@@ -3,11 +3,15 @@
 Command line interface for cml2gns.
 """
 
+from __future__ import annotations
+
 import logging
 import shutil
 import sys
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any, TypeVar
 
 import click
 
@@ -26,8 +30,41 @@ logging.basicConfig(
 )
 logger = logging.getLogger("cml2gns")
 
+F = TypeVar("F", bound=Callable[..., Any])
 
-def _build_node_mappings(mapping_path):
+
+def gns3_connection_options(command: F) -> F:
+    """Attach shared GNS3 server connection options to a Click command."""
+    command = click.option(
+        "--token",
+        default=None,
+        envvar="GNS3_API_TOKEN",
+        help="GNS3 API token (or set GNS3_API_TOKEN)",
+    )(command)
+    command = click.option(
+        "--password",
+        default=None,
+        envvar="GNS3_PASSWORD",
+        help="GNS3 password (or set GNS3_PASSWORD)",
+    )(command)
+    command = click.option("--user", default=None, help="GNS3 server username")(command)
+    command = click.option(
+        "--protocol",
+        type=click.Choice(["http", "https"]),
+        default="http",
+        show_default=True,
+        help="Protocol when --host is a hostname",
+    )(command)
+    command = click.option("--port", default=3080, type=int, help="GNS3 server port")(
+        command
+    )
+    command = click.option(
+        "--host", default="localhost", help="GNS3 server hostname or URL"
+    )(command)
+    return command
+
+
+def _build_node_mappings(mapping_path: str | None) -> dict[str, Any]:
     """Merge default and optional custom node mappings."""
     node_mappings = {
         node_type: {
@@ -60,7 +97,7 @@ def _build_node_mappings(mapping_path):
 @click.group()
 @click.version_option(version=__version__, prog_name="cml2gns")
 @click.option("--debug/--no-debug", default=False, help="Enable debug logging")
-def cli(debug):
+def cli(debug: bool) -> None:
     """Translate, validate, and deploy network lab topologies."""
     if debug:
         logger.setLevel(logging.DEBUG)
@@ -128,17 +165,17 @@ def cli(debug):
     help="Prompt for GNS3 template names for unmapped node types",
 )
 def convert(
-    input,
-    output,
-    mapping,
-    force,
-    dry_run,
-    strict,
-    gns3_version,
-    portable,
-    normalize_config,
-    interactive,
-):
+    input: str,
+    output: str,
+    mapping: str | None,
+    force: bool,
+    dry_run: bool,
+    strict: bool,
+    gns3_version: str | None,
+    portable: bool,
+    normalize_config: bool,
+    interactive: bool,
+) -> None:
     """Convert a supported topology file to an offline GNS3 project."""
     input_path = Path(input)
     output_path = Path(output)
@@ -212,7 +249,7 @@ def convert(
             shutil.rmtree(output_path)
             conversion_output.replace(output_path)
             result["project_file"] = str(output_path / project_name)
-            if staged_portable is not None:
+            if staged_portable is not None and portable_target is not None:
                 staged_portable.replace(portable_target)
                 result["portable_file"] = str(portable_target)
 
@@ -263,7 +300,7 @@ def convert(
     type=click.Path(exists=True, dir_okay=False),
     help="Custom node mapping JSON file",
 )
-def validate(input, mapping):
+def validate(input: str, mapping: str | None) -> None:
     """Validate a supported topology file without converting it."""
     node_mappings = _build_node_mappings(mapping)
 
@@ -290,7 +327,7 @@ def validate(input, mapping):
 
 
 @cli.command()
-def list_mappings():
+def list_mappings() -> None:
     """List the default node type mappings."""
     click.echo("Default CML/VIRL to GNS3 node mappings:")
     click.echo(f"  {'Node Type':<22} {'GNS3 Template':<28} {'Compute':<16} Console")
@@ -317,7 +354,7 @@ def list_mappings():
     type=click.Path(dir_okay=False),
     help="Output CML YAML file path",
 )
-def reverse(input, output):
+def reverse(input: str, output: str) -> None:
     """Convert a GNS3 project file back to CML YAML."""
     try:
         converter = Converter()
@@ -374,20 +411,29 @@ def reverse(input, output):
     default=False,
     help="Normalize quoted hostnames in sidecar startup configs",
 )
-def batch(input_dir, output_dir, mapping, gns3_version, portable, normalize_config):
+def batch(
+    input_dir: str,
+    output_dir: str,
+    mapping: str | None,
+    gns3_version: str | None,
+    portable: bool,
+    normalize_config: bool,
+) -> None:
     """Batch-convert supported topology files in a directory."""
-    input_dir = Path(input_dir)
-    output_dir = Path(output_dir)
+    input_path = Path(input_dir)
+    output_path = Path(output_dir)
 
     node_mappings = _build_node_mappings(mapping)
 
     extensions = (".yaml", ".yml", ".virl", ".xml", ".gns3")
     files = sorted(
-        f for f in input_dir.iterdir() if f.is_file() and f.suffix.lower() in extensions
+        f
+        for f in input_path.iterdir()
+        if f.is_file() and f.suffix.lower() in extensions
     )
 
     if not files:
-        click.echo(f"No supported topology files found in {input_dir}")
+        click.echo(f"No supported topology files found in {input_path}")
         sys.exit(0)
 
     click.echo(f"Found {len(files)} file(s) to convert.")
@@ -402,7 +448,7 @@ def batch(input_dir, output_dir, mapping, gns3_version, portable, normalize_conf
     failed = 0
 
     for file_path in files:
-        project_output = output_dir / file_path.stem
+        project_output = output_path / file_path.stem
         try:
             result = converter.convert(file_path, project_output, portable=portable)
             click.echo(
@@ -434,7 +480,7 @@ def batch(input_dir, output_dir, mapping, gns3_version, portable, normalize_conf
     type=click.Path(exists=True, dir_okay=False),
     help="Second topology file",
 )
-def diff(file_a, file_b):
+def diff(file_a: str, file_b: str) -> None:
     """Compare two topology files and show differences."""
     try:
         converter = Converter()
@@ -454,7 +500,7 @@ def diff(file_a, file_b):
     type=click.Path(exists=True, dir_okay=False),
     help="Topology file to visualize",
 )
-def show_topology(input):
+def show_topology(input: str) -> None:
     """Display an ASCII visualization of a topology."""
     try:
         converter = Converter()
@@ -487,7 +533,7 @@ def show_topology(input):
     type=click.Path(exists=True, dir_okay=False),
     help="Custom node mapping JSON file",
 )
-def export_clab(input, output, mapping):
+def export_clab(input: str, output: str, mapping: str | None) -> None:
     """Export a topology to containerlab .clab.yml format."""
     node_mappings = _build_node_mappings(mapping)
     try:
@@ -502,35 +548,22 @@ def export_clab(input, output, mapping):
 
 
 @cli.command(name="server-check")
-@click.option("--host", default="localhost", help="GNS3 server hostname or URL")
-@click.option("--port", default=3080, type=int, help="GNS3 server port")
-@click.option(
-    "--protocol",
-    type=click.Choice(["http", "https"]),
-    default="http",
-    show_default=True,
-    help="Protocol when --host is a hostname",
-)
-@click.option("--user", default=None, help="GNS3 server username")
-@click.option(
-    "--password",
-    default=None,
-    envvar="GNS3_PASSWORD",
-    help="GNS3 password (or set GNS3_PASSWORD)",
-)
-@click.option(
-    "--token",
-    default=None,
-    envvar="GNS3_API_TOKEN",
-    help="GNS3 API token (or set GNS3_API_TOKEN)",
-)
 @click.option(
     "--mapping",
     "-m",
     type=click.Path(exists=True, dir_okay=False),
     help="Custom node mapping JSON file",
 )
-def server_check(host, port, protocol, user, password, token, mapping):
+@gns3_connection_options
+def server_check(
+    host: str,
+    port: int,
+    protocol: str,
+    user: str | None,
+    password: str | None,
+    token: str | None,
+    mapping: str | None,
+) -> None:
     """Check template availability on a GNS3 server."""
     from cml2gns.utils.gns3_api import GNS3APIClient
 
@@ -576,46 +609,25 @@ def server_check(host, port, protocol, user, password, token, mapping):
     help="Custom node mapping JSON file",
 )
 @click.option("--project-name", default=None, help="Override the GNS3 project name")
-@click.option("--host", default="localhost", help="GNS3 server hostname or URL")
-@click.option("--port", default=3080, type=int, help="GNS3 server port")
-@click.option(
-    "--protocol",
-    type=click.Choice(["http", "https"]),
-    default="http",
-    show_default=True,
-    help="Protocol when --host is a hostname",
-)
-@click.option("--user", default=None, help="GNS3 server username")
-@click.option(
-    "--password",
-    default=None,
-    envvar="GNS3_PASSWORD",
-    help="GNS3 password (or set GNS3_PASSWORD)",
-)
-@click.option(
-    "--token",
-    default=None,
-    envvar="GNS3_API_TOKEN",
-    help="GNS3 API token (or set GNS3_API_TOKEN)",
-)
 @click.option(
     "--keep-partial",
     is_flag=True,
     default=False,
     help="Keep a partially created project if deployment fails",
 )
+@gns3_connection_options
 def deploy(
-    input,
-    mapping,
-    project_name,
-    host,
-    port,
-    protocol,
-    user,
-    password,
-    token,
-    keep_partial,
-):
+    input: str,
+    mapping: str | None,
+    project_name: str | None,
+    host: str,
+    port: int,
+    protocol: str,
+    user: str | None,
+    password: str | None,
+    token: str | None,
+    keep_partial: bool,
+) -> None:
     """Deploy a topology using templates installed on a GNS3 server."""
     from cml2gns.utils.gns3_api import GNS3APIClient
 
@@ -654,7 +666,9 @@ def deploy(
         raise click.ClickException(str(e)) from e
 
 
-def _interactive_mapping_phase(input_path, node_mappings):
+def _interactive_mapping_phase(
+    input_path: Path, node_mappings: dict[str, Any]
+) -> dict[str, Any]:
     """Scan the input file for unmapped types and prompt the user."""
     try:
         converter = Converter(node_mappings=node_mappings)
@@ -689,7 +703,7 @@ def _interactive_mapping_phase(input_path, node_mappings):
     return node_mappings
 
 
-def main():
+def main() -> None:
     """Main entry point for the CLI."""
     try:
         cli()

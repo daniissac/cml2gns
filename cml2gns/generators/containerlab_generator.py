@@ -2,10 +2,15 @@
 Generator for containerlab .clab.yml topology files.
 """
 
+from __future__ import annotations
+
 import logging
 from pathlib import Path
+from typing import Any
 
 import yaml
+
+from cml2gns.models.topology import ParsedTopology
 
 logger = logging.getLogger(__name__)
 
@@ -32,15 +37,17 @@ class ContainerlabGenerator:
     Generate containerlab .clab.yml files from a parsed topology.
     """
 
-    def generate(self, topology, output_file):
+    def generate(
+        self, topology: ParsedTopology, output_file: str | Path
+    ) -> dict[str, Any]:
         output_file = Path(output_file)
         logger.info(f"Generating containerlab file: {output_file}")
 
-        node_label = {}
+        node_label: dict[str, str] = {}
         for node in topology.nodes.values():
             node_label[node.id] = node.label
 
-        nodes_section = {}
+        nodes_section: dict[str, dict[str, str]] = {}
         for node in topology.nodes.values():
             if node.label in nodes_section:
                 raise ValueError(
@@ -50,7 +57,7 @@ class ContainerlabGenerator:
             kind = _CML_TO_KIND.get(getattr(node, "node_type", "") or "", "linux")
             nodes_section[node.label] = {"kind": kind}
 
-        links_section = []
+        links_section: list[dict[str, list[str]]] = []
         for link in topology.links.values():
             n1 = node_label.get(link.node1_id, link.node1_id)
             n2 = node_label.get(link.node2_id, link.node2_id)

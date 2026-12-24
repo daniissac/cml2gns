@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Add typed dataclasses and package-wide type annotations, with mypy in CI.
+- Split conversion, parsing, and live GNS3 deployment into focused modules while keeping the `Converter` API.
+- Load built-in node mappings from package JSON data instead of inline Python.
+- Share GNS3 server connection options across CLI commands and drop the duplicate `requirements.txt`.
+
 ## 0.2.2
 
 - Stop generating misleading topology values and preserve only values supported by the source data.

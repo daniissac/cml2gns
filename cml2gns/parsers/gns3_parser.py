@@ -5,9 +5,12 @@ Produces a CMLTopology so the same topology model can be used for
 reverse conversion back to CML YAML.
 """
 
+from __future__ import annotations
+
 import json
 import logging
 from pathlib import Path
+from typing import Any
 
 from cml2gns.models.cml_model import (
     CMLInterface,
@@ -34,7 +37,7 @@ class GNS3Parser:
     Parser for GNS3 .gns3 project JSON files.
     """
 
-    def parse(self, file_path):
+    def parse(self, file_path: str | Path) -> CMLTopology:
         """
         Parse a .gns3 file into a CMLTopology.
 
@@ -56,7 +59,7 @@ class GNS3Parser:
 
             topo_section = data.get("topology", {})
 
-            node_id_map = {}
+            node_id_map: dict[str, CMLNode] = {}
 
             for node_data in topo_section.get("nodes", []):
                 node_id = node_data.get("node_id", "")
@@ -113,13 +116,15 @@ class GNS3Parser:
             raise ValueError(f"Error parsing GNS3 file: {e}")
 
     @staticmethod
-    def _format_interface(endpoint):
+    def _format_interface(endpoint: dict[str, Any]) -> str:
         adapter = endpoint.get("adapter_number", 0)
         port = endpoint.get("port_number", 0)
         return f"GigabitEthernet{adapter}/{port}"
 
     @staticmethod
-    def _ensure_interface(node, endpoint, label):
+    def _ensure_interface(
+        node: CMLNode | None, endpoint: dict[str, Any], label: str
+    ) -> None:
         """Add a deterministic CML interface referenced by a GNS3 link."""
         if node is None:
             return

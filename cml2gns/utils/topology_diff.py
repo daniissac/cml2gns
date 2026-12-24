@@ -5,12 +5,22 @@ Compares two parsed topologies (regardless of source format) and produces
 a structured report of differences in nodes, links, and configurations.
 """
 
+from __future__ import annotations
+
 import logging
+from typing import Any
+
+from cml2gns.models.topology import ParsedTopology
 
 logger = logging.getLogger(__name__)
 
 
-def diff_topologies(topo_a, topo_b, label_a="A", label_b="B"):
+def diff_topologies(
+    topo_a: ParsedTopology,
+    topo_b: ParsedTopology,
+    label_a: str = "A",
+    label_b: str = "B",
+) -> dict[str, Any]:
     """
     Compare two topologies and return a diff report.
 
@@ -42,7 +52,7 @@ def diff_topologies(topo_a, topo_b, label_a="A", label_b="B"):
     removed_labels = sorted(labels_a - labels_b)
     common_labels = sorted(labels_a & labels_b)
 
-    nodes_changed = []
+    nodes_changed: list[dict[str, Any]] = []
     for label in common_labels:
         na = nodes_a[label]
         nb = nodes_b[label]
@@ -60,7 +70,7 @@ def diff_topologies(topo_a, topo_b, label_a="A", label_b="B"):
     links_removed = sorted(keys_a - keys_b)
     common_link_keys = sorted(keys_a & keys_b)
 
-    links_changed = []
+    links_changed: list[dict[str, Any]] = []
     for key in common_link_keys:
         la = links_a[key]
         lb = links_b[key]
@@ -80,7 +90,7 @@ def diff_topologies(topo_a, topo_b, label_a="A", label_b="B"):
         + len(links_changed)
     )
 
-    lines = []
+    lines: list[str] = []
     if total_changes == 0:
         lines.append("Topologies are identical.")
     else:
@@ -121,21 +131,21 @@ def diff_topologies(topo_a, topo_b, label_a="A", label_b="B"):
     }
 
 
-def _index_nodes_by_label(topo):
+def _index_nodes_by_label(topo: ParsedTopology) -> dict[str, Any]:
     """Index nodes by their label for comparison purposes."""
-    out = {}
+    out: dict[str, Any] = {}
     for node in topo.nodes.values():
         out[node.label] = node
     return out
 
 
-def _index_links(topo):
+def _index_links(topo: ParsedTopology) -> dict[str, Any]:
     """Create a stable key for each link based on endpoint labels."""
-    node_label = {}
+    node_label: dict[str, str] = {}
     for node in topo.nodes.values():
         node_label[node.id] = node.label
 
-    out = {}
+    out: dict[str, Any] = {}
     for link in topo.links.values():
         n1 = node_label.get(link.node1_id, link.node1_id)
         n2 = node_label.get(link.node2_id, link.node2_id)
@@ -148,8 +158,8 @@ def _index_links(topo):
     return out
 
 
-def _compare_nodes(na, nb):
-    changes = []
+def _compare_nodes(na: Any, nb: Any) -> list[dict[str, Any]]:
+    changes: list[dict[str, Any]] = []
     for field in ("node_type", "x", "y"):
         va = getattr(na, field, None)
         vb = getattr(nb, field, None)
@@ -164,8 +174,8 @@ def _compare_nodes(na, nb):
     return changes
 
 
-def _compare_links(la, lb):
-    changes = []
+def _compare_links(la: Any, lb: Any) -> list[dict[str, Any]]:
+    changes: list[dict[str, Any]] = []
     for field in ("interface1", "interface2"):
         va = str(getattr(la, field, "") or "")
         vb = str(getattr(lb, field, "") or "")

@@ -46,6 +46,8 @@ For development:
 ```bash
 python -m pip install -e ".[dev]"
 python -m pytest -q
+python -m ruff check cml2gns tests
+python -m mypy
 ```
 
 To verify the HTTP contract against a real GNS3 server, run the opt-in check:

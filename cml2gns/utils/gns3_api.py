@@ -5,9 +5,13 @@ Connects to a running GNS3 server to fetch template IDs, validate
 appliance availability, and optionally import projects.
 """
 
+from __future__ import annotations
+
 import base64
 import json
 import logging
+from pathlib import Path
+from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urljoin, urlsplit
 from urllib.request import Request, urlopen
@@ -25,13 +29,13 @@ class GNS3APIClient:
 
     def __init__(
         self,
-        host=None,
-        port=None,
-        user=None,
-        password=None,
-        token=None,
-        protocol="http",
-    ):
+        host: str | None = None,
+        port: int | None = None,
+        user: str | None = None,
+        password: str | None = None,
+        token: str | None = None,
+        protocol: str = "http",
+    ) -> None:
         host = host or DEFAULT_HOST
         if "://" in host:
             parsed = urlsplit(host)
@@ -48,7 +52,7 @@ class GNS3APIClient:
             self.base_url = (
                 f"{protocol}://{host}:{port if port is not None else DEFAULT_PORT}"
             )
-        self._auth_header = None
+        self._auth_header: str | None = None
         if token:
             self._auth_header = f"Bearer {token}"
         elif user:
@@ -66,16 +70,19 @@ class GNS3APIClient:
                 parsed_base.hostname,
             )
 
-    def _request(self, path, method="GET", body=None):
+    def _request(
+        self, path: str, method: str = "GET", body: dict[str, Any] | None = None
+    ) -> Any:
         url = urljoin(self.base_url + "/", path.lstrip("/"))
         headers = {"Accept": "application/json"}
         if self._auth_header:
             headers["Authorization"] = self._auth_header
+        data: bytes | None = None
         if body is not None:
             headers["Content-Type"] = "application/json"
-            body = json.dumps(body).encode()
+            data = json.dumps(body).encode()
 
-        req = Request(url, data=body, headers=headers, method=method)
+        req = Request(url, data=data, headers=headers, method=method)
         try:
             with urlopen(req, timeout=15) as resp:
                 payload = resp.read()
@@ -91,13 +98,13 @@ class GNS3APIClient:
                 f"Cannot reach GNS3 server at {self.base_url}: {e.reason}"
             ) from e
 
-    def get_version(self):
+    def get_version(self) -> Any:
         return self._request("/v2/version")
 
-    def list_templates(self):
+    def list_templates(self) -> Any:
         return self._request("/v2/templates")
 
-    def get_template_by_name(self, name):
+    def get_template_by_name(self, name: str) -> Any:
         """Find a template by name (case-insensitive)."""
         lower = name.lower()
         for t in self.list_templates():
@@ -105,22 +112,29 @@ class GNS3APIClient:
                 return t
         return None
 
-    def list_projects(self):
+    def list_projects(self) -> Any:
         return self._request("/v2/projects")
 
-    def create_project(self, name, project_id=None):
+    def create_project(self, name: str, project_id: str | None = None) -> Any:
         """Create a project and return the server's project object."""
-        body = {"name": name}
+        body: dict[str, Any] = {"name": name}
         if project_id:
             body["project_id"] = project_id
         return self._request("/v2/projects", method="POST", body=body)
 
-    def delete_project(self, project_id):
+    def delete_project(self, project_id: str) -> Any:
         """Delete a project, primarily for transactional rollback."""
         project_id = quote(str(project_id), safe="")
         return self._request(f"/v2/projects/{project_id}", method="DELETE")
 
-    def create_node_from_template(self, project_id, template_id, name, x, y):
+    def create_node_from_template(
+        self,
+        project_id: str,
+        template_id: str,
+        name: str,
+        x: float,
+        y: float,
+    ) -> Any:
         """Create a project node from an installed GNS3 template."""
         project_id = quote(str(project_id), safe="")
         template_id = quote(str(template_id), safe="")
@@ -130,7 +144,12 @@ class GNS3APIClient:
             body={"name": name, "x": int(x), "y": int(y)},
         )
 
-    def create_link(self, project_id, endpoints, link_type="ethernet"):
+    def create_link(
+        self,
+        project_id: str,
+        endpoints: list[dict[str, Any]],
+        link_type: str = "ethernet",
+    ) -> Any:
         """Create a link between two server-side node endpoints."""
         project_id = quote(str(project_id), safe="")
         return self._request(
@@ -143,7 +162,7 @@ class GNS3APIClient:
             },
         )
 
-    def create_drawing(self, project_id, drawing):
+    def create_drawing(self, project_id: str, drawing: dict[str, Any]) -> Any:
         """Create a drawing from a GNS3Drawing-compatible dictionary."""
         project_id = quote(str(project_id), safe="")
         return self._request(
@@ -152,7 +171,7 @@ class GNS3APIClient:
             body=drawing,
         )
 
-    def import_project(self, project_id, gns3project_path):
+    def import_project(self, project_id: str, gns3project_path: str | Path) -> Any:
         """Import a .gns3project portable archive into the server."""
         with open(gns3project_path, "rb") as f:
             data = f.read()
@@ -175,7 +194,9 @@ class GNS3APIClient:
         except URLError as e:
             raise ConnectionError(f"Cannot reach GNS3 server: {e.reason}") from e
 
-    def resolve_node_mappings(self, node_mappings):
+    def resolve_node_mappings(
+        self, node_mappings: dict[str, Any]
+    ) -> tuple[dict[str, Any], list[str]]:
         """
         Enrich node mappings with real template_id values from the server.
 
@@ -184,15 +205,15 @@ class GNS3APIClient:
         list of template names that could NOT be resolved.
         """
         templates = self.list_templates()
-        by_name = {}
-        by_id = {}
+        by_name: dict[str, Any] = {}
+        by_id: dict[str, Any] = {}
         for t in templates:
             by_name[t.get("name", "").lower()] = t
             if t.get("template_id"):
                 by_id[t["template_id"]] = t
 
-        enriched = {}
-        missing = []
+        enriched: dict[str, Any] = {}
+        missing: list[str] = []
 
         for node_type, mapping in node_mappings.items():
             enriched[node_type] = dict(mapping)

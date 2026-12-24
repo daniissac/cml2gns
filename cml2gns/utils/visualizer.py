@@ -5,19 +5,23 @@ Produces a human-readable text diagram of nodes, links, and basic
 layout information for quick terminal-based topology preview.
 """
 
+from __future__ import annotations
+
 import logging
+
+from cml2gns.models.topology import ParsedTopology
 
 logger = logging.getLogger(__name__)
 
 
-def visualize_topology(topology):
+def visualize_topology(topology: ParsedTopology) -> str:
     """
     Render a topology as an ASCII string.
 
     Returns:
         str: multi-line ASCII visualization.
     """
-    lines = []
+    lines: list[str] = []
     lines.append(_header(topology))
     lines.append("")
     lines.append(_node_table(topology))
@@ -28,7 +32,7 @@ def visualize_topology(topology):
     return "\n".join(lines)
 
 
-def _header(topology):
+def _header(topology: ParsedTopology) -> str:
     name = getattr(topology, "name", "Unknown")
     desc = getattr(topology, "description", "")
     parts = [f"Topology: {name}"]
@@ -39,7 +43,7 @@ def _header(topology):
     return "\n".join([border] + parts + [border])
 
 
-def _node_table(topology):
+def _node_table(topology: ParsedTopology) -> str:
     rows = [("Label", "Type", "X", "Y", "Interfaces")]
     rows.append(("-" * 20, "-" * 18, "-" * 5, "-" * 5, "-" * 12))
     for node in topology.nodes.values():
@@ -70,8 +74,8 @@ def _node_table(topology):
     return "\n".join(lines)
 
 
-def _link_table(topology):
-    node_label = {}
+def _link_table(topology: ParsedTopology) -> str:
+    node_label: dict[str, str] = {}
     for node in topology.nodes.values():
         node_label[node.id] = node.label
 
@@ -92,16 +96,16 @@ def _link_table(topology):
     return "\n".join(lines)
 
 
-def _ascii_graph(topology):
+def _ascii_graph(topology: ParsedTopology) -> str:
     """Render each physical link once as a minimal ASCII diagram."""
     if not topology.nodes:
         return "(empty topology)"
 
-    node_label = {}
+    node_label: dict[str, str] = {}
     for node in topology.nodes.values():
         node_label[node.id] = node.label
 
-    connected = set()
+    connected: set[str] = set()
     lines = ["Connection diagram:"]
     for link in topology.links.values():
         n1 = node_label.get(link.node1_id, link.node1_id)

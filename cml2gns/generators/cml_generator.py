@@ -2,10 +2,15 @@
 Generator for CML YAML topology files from parsed GNS3 projects.
 """
 
+from __future__ import annotations
+
 import logging
 from pathlib import Path
+from typing import Any
 
 import yaml
+
+from cml2gns.models.cml_model import CMLTopology
 
 logger = logging.getLogger(__name__)
 
@@ -15,7 +20,9 @@ class CMLGenerator:
     Generates a CML YAML topology file from a parsed topology model.
     """
 
-    def generate(self, topology, output_file):
+    def generate(
+        self, topology: CMLTopology, output_file: str | Path
+    ) -> dict[str, Any]:
         """
         Write a CML YAML file from a topology.
 

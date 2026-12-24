@@ -24,6 +24,7 @@ jobs:
           python -m pip install ".[dev]"
           python -m ruff check cml2gns tests
           python -m ruff format --check cml2gns tests
+          python -m mypy
           python -m pytest -q
           python -m build
           python -m twine check dist/*
@@ -47,5 +48,3 @@ jobs:
         with:
           name: release-distributions
           path: dist/
-
-      - uses: pypa/gh-action-pypi-publish@release/v1

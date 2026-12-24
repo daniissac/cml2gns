@@ -2,12 +2,19 @@
 Node mapping utilities for cml2gns.
 """
 
+from __future__ import annotations
+
 import logging
+from typing import Any
+
+from cml2gns.models.topology import ParsedTopology
 
 logger = logging.getLogger(__name__)
 
 
-def lookup_node_mapping(node_type, node_mappings):
+def lookup_node_mapping(
+    node_type: str, node_mappings: dict[str, Any]
+) -> dict[str, Any] | None:
     """Look up a node type with case-insensitive fallback."""
     if node_type in node_mappings:
         return node_mappings[node_type]
@@ -20,14 +27,16 @@ def lookup_node_mapping(node_type, node_mappings):
     return None
 
 
-def map_nodes(topology, node_mappings):
+def map_nodes(
+    topology: ParsedTopology, node_mappings: dict[str, Any]
+) -> ParsedTopology:
     """
     Map topology nodes to GNS3 templates based on node mappings.
 
     Performs an exact-match lookup first, then a case-insensitive fallback.
     Passes through ``properties`` from the mapping for GNS3 node generation.
     """
-    unmapped_types = set()
+    unmapped_types: set[str] = set()
 
     for node_id, node in topology.nodes.items():
         node_type = node.node_type or "unknown"
